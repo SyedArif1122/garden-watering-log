@@ -1,0 +1,18 @@
+# Mizan Terminal theme. Dark trading-terminal look by default.
+# A light version is built in: ⋮ menu (top right) → Settings → Choose app theme → Light.
+[theme]
+base = "dark"
+font = "sans serif"
+primaryColor = "#E8B931"
+backgroundColor = "#070B12"
+secondaryBackgroundColor = "#0E141F"
+textColor = "#E6EDF7"
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+maxUploadSize = 20
+
+[global]
+disableWidgetStateDuplicationWarning = true
