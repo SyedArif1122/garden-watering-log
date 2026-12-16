@@ -1,0 +1,62 @@
+# Crypto PRE-MOVE alerts (v4.2): checks every Binance spot USDT coin for the conditions that usually come BEFORE a
+# move (tight squeeze, quiet accumulation, volume waking up, tight base, plus Binance announcements and CoinGecko
+# trending) and sends coins that are READY or BREAKING OUT to your phone. Each coin/status is sent once.
+# OFF by default. To switch it on: repository → Settings → Secrets and variables → Actions → Variables tab →
+# New repository variable, name MIZAN_PREMOVE, value on. To switch it off again, delete the variable.
+# It uses the same secrets as the briefing (NTFY_TOPIC, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ...).
+# Optional secret COINGECKO_API_KEY (free "Demo" key) gives steadier CoinGecko limits.
+# Early watch, NOT backtested signals: size small and respect the "wrong below" level in each message.
+name: Pre-move alerts (crypto)
+
+on:
+  schedule:
+    # Once an hour, four minutes after the 1-hour candle closes (keeps a private repository inside the free
+    # monthly minutes; for every 15 minutes run `python briefing.py --premove --send` on your own computer).
+    - cron: "4 * * * *"
+  workflow_dispatch:                # "Run workflow" button: runs once and sends every ready coin
+    inputs:
+      min_score:
+        description: "Alert at or above this Loading score (0-100)"
+        default: "60"
+
+jobs:
+  premove:
+    if: github.event_name == 'workflow_dispatch' || vars.MIZAN_PREMOVE == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # Remembers which coins were already sent, so each one reaches you once.
+      - name: Restore the pre-move memory
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/mizan-premove
+          key: mizan-premove-${{ github.run_id }}
+          restore-keys: mizan-premove-
+      - name: Scan and send
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          MIZAN_APP_URL: ${{ secrets.MIZAN_APP_URL }}
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          MIZAN_BRIEFING_FILE: /tmp/mizan-premove/briefing.json
+          # Optional repository VARIABLE: MIZAN_PREMOVE_MIN_SCORE (default 60)
+          MIN_SCORE: ${{ inputs.min_score || vars.MIZAN_PREMOVE_MIN_SCORE || '60' }}
+          SEND_ALL: ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }}
+        run: |
+          mkdir -p /tmp/mizan-premove
+          python briefing.py --premove --premove-min-score "$MIN_SCORE" $SEND_ALL --send
+      - name: Save the pre-move memory
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/mizan-premove
+          key: mizan-premove-${{ github.run_id }}
